@@ -11,6 +11,7 @@ from sqlalchemy.exc import NoResultFound
 from datetime import date
 
 from .ai_agent import call_gemini_api
+from .image_generator import generate_forward_view_image, ImagenNotConfigured
 from .database import SessionLocal, engine
 from .models import Base, User, Goal, Footprint
 from .auth import authenticate_user, create_user, create_access_token, verify_token
@@ -90,6 +91,11 @@ class FootprintResponse(BaseModel):
     due_time: str
     is_completed: bool
     priority: int
+
+
+class ImagePrompt(BaseModel):
+    prompt: str
+    style_hint: Optional[str] = None
 
 # Dependency to get database session
 def get_db():
@@ -270,6 +276,25 @@ async def chat_with_agent(chat_data: ChatMessage, token: Optional[str] = None, d
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI Agent error: {str(e)}")
+
+
+@app.post("/generate-image")
+async def generate_image(image_prompt: ImagePrompt):
+    """Generate an Imagen illustration from a user prompt."""
+
+    try:
+        image_payload = await generate_forward_view_image(
+            image_prompt.prompt,
+            style_preset=image_prompt.style_hint,
+        )
+        return image_payload
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ImagenNotConfigured as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to generate image: {exc}") from exc
+
 
 @app.post("/auth/register", response_model=dict)
 def register_user(user: UserCreate, db: Session = Depends(get_db)):

@@ -3,7 +3,13 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 
 load_dotenv()
-genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
+
+# Prefer GOOGLE_API_KEY but fall back to GEMINI_API_KEY to maintain backwards compatibility
+_api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+if not _api_key:
+    print("Warning: No Google API key found. Set GOOGLE_API_KEY or GEMINI_API_KEY in the environment.")
+else:
+    genai.configure(api_key=_api_key)
 
 # The PERSONALITY_PROMPTS dictionary is removed as this logic is now handled by get_personality_prompt in utils.py
 # The AIAgent class is removed as it's stateful and not suitable for the new API design.
