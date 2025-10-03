@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Path
+from fastapi import FastAPI, HTTPException, Depends, Path, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +11,7 @@ from sqlalchemy.exc import NoResultFound
 from datetime import date
 
 from .ai_agent import call_gemini_api
+from .image_generator import generate_image_async
 from .database import SessionLocal, engine
 from .models import Base, User, Goal, Footprint
 from .auth import authenticate_user, create_user, create_access_token, verify_token
@@ -90,6 +91,9 @@ class FootprintResponse(BaseModel):
     due_time: str
     is_completed: bool
     priority: int
+
+class ImagePrompt(BaseModel):
+    prompt: str
 
 # Dependency to get database session
 def get_db():
@@ -517,6 +521,25 @@ def delete_footprint(footprint_id: int = Path(...), db: Session = Depends(get_db
     db.delete(footprint)
     db.commit()
     return {"detail": "Footprint deleted"}
+
+@app.post("/generate-image")
+async def generate_image(prompt_data: ImagePrompt, token: Optional[str] = None):
+    """
+    Generate an image based on a prompt.
+    Authentication is optional for now but can be enforced if needed.
+    """
+    # Optional: You could verify the token to ensure the user is logged in
+    # if not token or not verify_token(token):
+    #     raise HTTPException(status_code=401, detail="Authentication required")
+
+    image_result = await generate_image_async(prompt_data.prompt)
+
+    if isinstance(image_result, dict) and "error" in image_result:
+        raise HTTPException(status_code=500, detail=image_result["error"])
+
+    # Return the image bytes with the appropriate media type
+    return Response(content=image_result, media_type="image/png")
+
 
 @app.get("/health")
 def health_check():
