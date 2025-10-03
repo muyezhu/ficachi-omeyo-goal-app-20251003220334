@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omeyo Image Generation - Forward Looking Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .generation-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.95rem;
+        }
+
+        input[type="text"],
+        textarea,
+        select {
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .btn {
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #666;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            color: #667eea;
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #667eea;
+            border-radius: 2px 2px 0 0;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .vision-board-goals {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .goal-input {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .goal-input input {
+            flex: 1;
+        }
+
+        .btn-add-goal {
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .btn-remove-goal {
+            padding: 8px 16px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .image-results {
+            margin-top: 30px;
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .image-container {
+            background: #f9f9f9;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .image-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+        }
+
+        .image-container img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 4px solid #c62828;
+        }
+
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 4px solid #2e7d32;
+        }
+
+        .prompt-display {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .prompt-display strong {
+            color: #333;
+        }
+
+        @media (max-width: 768px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .tabs {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Γ£¿ Omeyo Forward Vision Generator</h1>
+            <p>Create inspiring, text-free visualizations of your future aspirations</p>
+        </div>
+
+        <div class="card">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('single')">Single Image</button>
+                <button class="tab" onclick="switchTab('vision-board')">Vision Board</button>
+            </div>
+
+            <!-- Single Image Generation -->
+            <div id="single" class="tab-content active">
+                <form class="generation-form" onsubmit="generateImage(event)">
+                    <div class="form-group">
+                        <label for="prompt">Describe Your Vision</label>
+                        <textarea 
+                            id="prompt" 
+                            name="prompt" 
+                            placeholder="Example: A successful entrepreneur standing in a modern office overlooking the city skyline at sunset"
+                            required
+                        ></textarea>
+                        <small style="color: #666; margin-top: 5px;">
+                            ≡ƒÆí Tip: Be specific about the scene you want to visualize. The AI will create a forward-looking, aspirational image without any text.
+                        </small>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="aspectRatio">Aspect Ratio</label>
+                            <select id="aspectRatio" name="aspectRatio">
+                                <option value="1:1">Square (1:1)</option>
+                                <option value="16:9">Landscape (16:9)</option>
+                                <option value="9:16">Portrait (9:16)</option>
+                                <option value="4:3">Classic (4:3)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="numImages">Number of Images</label>
+                            <select id="numImages" name="numImages">
+                                <option value="1">1 Image</option>
+                                <option value="2">2 Images</option>
+                                <option value="3">3 Images</option>
+                                <option value="4">4 Images</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="negativePrompt">Elements to Avoid (Optional)</label>
+                        <input 
+                            type="text" 
+                            id="negativePrompt" 
+                            name="negativePrompt" 
+                            placeholder="e.g., dark, gloomy, crowded"
+                        />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="generateBtn">
+                        <span>≡ƒÄ¿</span>
+                        <span>Generate Vision</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Vision Board Generation -->
+            <div id="vision-board" class="tab-content">
+                <form class="generation-form" onsubmit="generateVisionBoard(event)">
+                    <div class="form-group">
+                        <label>Your Goals & Aspirations</label>
+                        <div class="vision-board-goals" id="goalsList">
+                            <div class="goal-input">
+                                <input 
+                                    type="text" 
+                                    placeholder="Enter a goal (e.g., Run a marathon)"
+                                    class="goal-field"
+                                />
+                                <button type="button" class="btn-add-goal" onclick="addGoalField()">
+                                    + Add Goal
+                                </button>
+                            </div>
+                        </div>
+                        <small style="color: #666; margin-top: 5px;">
+                            Add up to 5 goals to create a cohesive vision board
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="theme">Vision Board Theme (Optional)</label>
+                        <input 
+                            type="text" 
+                            id="theme" 
+                            name="theme" 
+                            placeholder="e.g., Health & Wellness, Career Success, Personal Growth"
+                        />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="visionBoardBtn">
+                        <span>≡ƒîƒ</span>
+                        <span>Create Vision Board</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Results Section -->
+            <div id="results" class="image-results" style="display: none;">
+                <h3>Generated Images</h3>
+                <div id="promptDisplay" class="prompt-display" style="display: none;"></div>
+                <div id="imageGrid" class="image-grid"></div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="loading" class="loading" style="display: none;">
+                <div class="loading-spinner"></div>
+                <p>Creating your forward-looking visualization...</p>
+                <small>This may take 10-30 seconds</small>
+            </div>
+
+            <!-- Messages -->
+            <div id="messageContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - Update this with your API endpoint
+        const API_BASE_URL = 'http://localhost:8000';  // Update with your actual API URL
+        let authToken = null;  // Store authentication token if available
+
+        // Tab switching
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName).classList.add('active');
+
+            // Hide results when switching tabs
+            document.getElementById('results').style.display = 'none';
+        }
+
+        // Add goal field for vision board
+        function addGoalField() {
+            const goalsList = document.getElementById('goalsList');
+            const goalInputs = goalsList.querySelectorAll('.goal-input');
+            
+            if (goalInputs.length >= 5) {
+                showMessage('Maximum 5 goals allowed for optimal vision board creation', 'error');
+                return;
+            }
+
+            const newGoalInput = document.createElement('div');
+            newGoalInput.className = 'goal-input';
+            newGoalInput.innerHTML = `
+                <input 
+                    type="text" 
+                    placeholder="Enter a goal"
+                    class="goal-field"
+                />
+                <button type="button" class="btn-remove-goal" onclick="removeGoalField(this)">
+                    Remove
+                </button>
+            `;
+            goalsList.appendChild(newGoalInput);
+        }
+
+        // Remove goal field
+        function removeGoalField(button) {
+            button.parentElement.remove();
+        }
+
+        // Show message
+        function showMessage(message, type = 'info') {
+            const messageContainer = document.getElementById('messageContainer');
+            const messageClass = type === 'error' ? 'error-message' : 'success-message';
+            
+            messageContainer.innerHTML = `
+                <div class="${messageClass}">
+                    ${message}
+                </div>
+            `;
+
+            // Auto-hide message after 5 seconds
+            setTimeout(() => {
+                messageContainer.innerHTML = '';
+            }, 5000);
+        }
+
+        // Generate single image
+        async function generateImage(event) {
+            event.preventDefault();
+            
+            const formData = new FormData(event.target);
+            const prompt = formData.get('prompt');
+            const aspectRatio = formData.get('aspectRatio');
+            const numImages = parseInt(formData.get('numImages'));
+            const negativePrompt = formData.get('negativePrompt');
+
+            const requestBody = {
+                prompt: prompt,
+                aspect_ratio: aspectRatio,
+                num_images: numImages
+            };
+
+            if (negativePrompt) {
+                requestBody.negative_prompt = negativePrompt;
+            }
+
+            await sendImageRequest('/generate-image', requestBody);
+        }
+
+        // Generate vision board
+        async function generateVisionBoard(event) {
+            event.preventDefault();
+            
+            // Collect goals
+            const goalInputs = document.querySelectorAll('.goal-field');
+            const goals = [];
+            
+            goalInputs.forEach(input => {
+                if (input.value.trim()) {
+                    goals.push(input.value.trim());
+                }
+            });
+
+            if (goals.length === 0) {
+                showMessage('Please add at least one goal', 'error');
+                return;
+            }
+
+            const theme = document.getElementById('theme').value;
+
+            const requestBody = {
+                goals: goals,
+                theme: theme || null
+            };
+
+            await sendImageRequest('/generate-vision-board', requestBody);
+        }
+
+        // Send request to API
+        async function sendImageRequest(endpoint, requestBody) {
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const imageGrid = document.getElementById('imageGrid');
+            const messageContainer = document.getElementById('messageContainer');
+            
+            // Show loading state
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            messageContainer.innerHTML = '';
+            
+            // Disable buttons
+            document.getElementById('generateBtn').disabled = true;
+            document.getElementById('visionBoardBtn').disabled = true;
+
+            try {
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+
+                // Add auth token if available
+                if (authToken) {
+                    headers['Authorization'] = `Bearer ${authToken}`;
+                }
+
+                const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(requestBody)
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.images && data.images.length > 0) {
+                    // Display images
+                    imageGrid.innerHTML = '';
+                    
+                    data.images.forEach((image, index) => {
+                        const imageContainer = document.createElement('div');
+                        imageContainer.className = 'image-container';
+                        
+                        const img = document.createElement('img');
+                        img.src = `data:${image.mime_type || 'image/png'};base64,${image.base64}`;
+                        img.alt = `Generated vision ${index + 1}`;
+                        
+                        imageContainer.appendChild(img);
+                        imageGrid.appendChild(imageContainer);
+                    });
+
+                    // Show prompt information
+                    if (data.original_prompt) {
+                        const promptDisplay = document.getElementById('promptDisplay');
+                        promptDisplay.innerHTML = `
+                            <strong>Original Prompt:</strong> ${data.original_prompt}<br>
+                            ${data.enhanced_prompt ? `<strong>Enhanced for Forward Vision:</strong> ${data.enhanced_prompt.substring(0, 200)}...` : ''}
+                        `;
+                        promptDisplay.style.display = 'block';
+                    }
+
+                    results.style.display = 'block';
+                    showMessage('Vision successfully generated!', 'success');
+                } else {
+                    const errorMsg = data.error || 'Failed to generate image';
+                    showMessage(errorMsg, 'error');
+                    
+                    if (data.suggestion) {
+                        showMessage(`Suggestion: ${data.suggestion}`, 'info');
+                    }
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showMessage(`Error: ${error.message}`, 'error');
+            } finally {
+                // Hide loading and enable buttons
+                loading.style.display = 'none';
+                document.getElementById('generateBtn').disabled = false;
+                document.getElementById('visionBoardBtn').disabled = false;
+            }
+        }
+
+        // Optional: Add authentication
+        function setAuthToken(token) {
+            authToken = token;
+        }
+
+        // Test API connection on load
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/image-generation/test`);
+                const data = await response.json();
+                
+                if (data.status === 'error') {
+                    console.warn('Image generation service check:', data.message);
+                } else {
+                    console.log('Image generation service is ready');
+                }
+            } catch (error) {
+                console.error('Could not connect to API:', error);
+            }
+        });
+    </script>
+</body>
+</html>

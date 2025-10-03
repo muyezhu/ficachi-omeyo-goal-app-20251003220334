@@ -15,6 +15,7 @@ from .database import SessionLocal, engine
 from .models import Base, User, Goal, Footprint
 from .auth import authenticate_user, create_user, create_access_token, verify_token
 from .utils import get_personalized_coach_prompt
+from .image_generator import get_image_generator
 import json
 # from .supabase_config import get_supabase_client
 
@@ -90,6 +91,25 @@ class FootprintResponse(BaseModel):
     due_time: str
     is_completed: bool
     priority: int
+
+class ImageGenerationRequest(BaseModel):
+    prompt: str
+    negative_prompt: Optional[str] = None
+    aspect_ratio: str = "1:1"
+    num_images: int = 1
+    user_context: Optional[dict] = None
+
+class VisionBoardRequest(BaseModel):
+    goals: List[str]
+    theme: Optional[str] = None
+    user_context: Optional[dict] = None
+
+class ImageGenerationResponse(BaseModel):
+    success: bool
+    images: Optional[List[dict]] = None
+    error: Optional[str] = None
+    original_prompt: Optional[str] = None
+    enhanced_prompt: Optional[str] = None
 
 # Dependency to get database session
 def get_db():
@@ -522,6 +542,128 @@ def delete_footprint(footprint_id: int = Path(...), db: Session = Depends(get_db
 def health_check():
     """Health check endpoint"""
     return {"status": "healthy", "message": "Omeyo AI Agent is running!"}
+
+@app.post("/generate-image", response_model=ImageGenerationResponse)
+async def generate_image(
+    request: ImageGenerationRequest,
+    token: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Generate a forward-looking image based on user prompt.
+    The image will be text-free and represent an aspirational view.
+    """
+    try:
+        # Get user data if authenticated
+        user_data = None
+        if token:
+            payload = verify_token(token)
+            if payload and payload.get("sub"):
+                user = db.query(User).filter(User.email == payload["sub"]).first()
+                if user:
+                    # Build user context for personalized image generation
+                    user_data = {
+                        "totem_animal": user.totem_animal,
+                        "personality": user.personality,
+                        "totem_title": user.totem_title
+                    }
+                    # If no user context provided in request, use authenticated user data
+                    if not request.user_context:
+                        request.user_context = user_data
+        
+        # Get the image generator instance
+        image_generator = get_image_generator()
+        
+        # Generate the image
+        result = await image_generator.generate_forward_looking_image(
+            prompt=request.prompt,
+            negative_prompt=request.negative_prompt,
+            aspect_ratio=request.aspect_ratio,
+            num_images=request.num_images
+        )
+        
+        return ImageGenerationResponse(**result)
+        
+    except Exception as e:
+        return ImageGenerationResponse(
+            success=False,
+            error=f"Failed to generate image: {str(e)}"
+        )
+
+@app.post("/generate-vision-board", response_model=ImageGenerationResponse)
+async def generate_vision_board(
+    request: VisionBoardRequest,
+    token: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Generate a vision board style image combining multiple goals.
+    Creates a cohesive visualization of the user's aspirations.
+    """
+    try:
+        # Get user data if authenticated
+        user_data = None
+        if token:
+            payload = verify_token(token)
+            if payload and payload.get("sub"):
+                user = db.query(User).filter(User.email == payload["sub"]).first()
+                if user:
+                    # Build user context
+                    user_data = {
+                        "totem_animal": user.totem_animal,
+                        "personality": user.personality,
+                        "totem_title": user.totem_title
+                    }
+                    # Get user's active goals if not provided
+                    if not request.goals:
+                        user_goals = db.query(Goal).filter(
+                            Goal.user_id == user.id,
+                            Goal.status == "active"
+                        ).all()
+                        if user_goals:
+                            request.goals = [goal.description for goal in user_goals]
+        
+        if not request.goals:
+            return ImageGenerationResponse(
+                success=False,
+                error="No goals provided for vision board generation"
+            )
+        
+        # Get the image generator instance
+        image_generator = get_image_generator()
+        
+        # Generate the vision board
+        result = await image_generator.generate_vision_board_image(
+            goals=request.goals,
+            theme=request.theme,
+            user_data=request.user_context or user_data
+        )
+        
+        return ImageGenerationResponse(**result)
+        
+    except Exception as e:
+        return ImageGenerationResponse(
+            success=False,
+            error=f"Failed to generate vision board: {str(e)}"
+        )
+
+@app.get("/image-generation/test")
+async def test_image_generation():
+    """Test endpoint to verify image generation service is working"""
+    try:
+        image_generator = get_image_generator()
+        return {
+            "status": "ready",
+            "message": "Image generation service is available",
+            "supported_aspects": ["1:1", "16:9", "9:16", "4:3", "3:4"],
+            "max_images": 4
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e),
+            "suggestion": "Please check your Google API credentials"
+        }
 
 if __name__ == "__main__":
     import uvicorn
